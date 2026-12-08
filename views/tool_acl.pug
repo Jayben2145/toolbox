@@ -1,0 +1,66 @@
+extends layout
+
+block content
+  header.appbar
+    a.back(href=base title="Back to home") ← Back
+    h1 ACL Checker
+    div.status Which line matches? · runs in your browser
+
+  main.container.tool-container.wide
+    .acl-layout
+      .acl-input
+        label.tool-field
+          span Access lists — config or <code>show access-lists</code> output (IOS, IOS-XE, NX-OS, ASA, IPv6)
+          textarea#aclText.tool-input.tool-textarea.tall(spellcheck="false" placeholder="ip access-list extended OUTSIDE-IN\n 10 permit tcp any host 203.0.113.10 eq 443\n 20 deny ip any any log\n\naccess-list 10 permit 10.1.1.0 0.0.0.255\n\naccess-list OUTSIDE extended permit tcp any4 host 192.0.2.10 eq https")
+        .tool-row
+          button#aclSample.btn(type="button") Load example
+          button#aclClear.btn(type="button") Clear
+          span#aclInfo.acl-info
+
+      .acl-packet.panel
+        h2 Test packet
+        .packet-grid
+          label.tool-field
+            span Protocol
+            select#pktProto.tool-input
+              option(value="tcp") TCP
+              option(value="udp") UDP
+              option(value="icmp") ICMP
+              option(value="other") Other…
+          label.tool-field(data-for="other" hidden)
+            span IP protocol number
+            input#pktProtoNum.tool-input(type="text" inputmode="numeric" placeholder="47 (GRE)")
+          label.tool-field.span2
+            span Source address
+            input#pktSrc.tool-input(type="text" placeholder="198.51.100.7" spellcheck="false" autocomplete="off")
+          label.tool-field(data-for="tcp udp")
+            span Source port
+            input#pktSport.tool-input(type="text" placeholder="any" spellcheck="false" autocomplete="off")
+          label.tool-field.span2
+            span Destination address
+            input#pktDst.tool-input(type="text" placeholder="203.0.113.10" spellcheck="false" autocomplete="off")
+          label.tool-field(data-for="tcp udp")
+            span Destination port
+            input#pktDport.tool-input(type="text" placeholder="443 or https" spellcheck="false" autocomplete="off")
+          label.tool-field(data-for="icmp")
+            span ICMP type
+            input#pktIcmpType.tool-input(type="text" list="icmpNames" placeholder="echo, echo-reply, 8…" spellcheck="false" autocomplete="off")
+            datalist#icmpNames
+          label.tool-field(data-for="icmp")
+            span ICMP code
+            input#pktIcmpCode.tool-input(type="text" inputmode="numeric" placeholder="optional")
+        label.check(data-for="tcp")
+          input#pktEstablished(type="checkbox")
+          |  Established — return traffic with ACK/RST set (not a new SYN)
+        p.hint Leave a port empty if it doesn't matter: lines that depend on it are marked uncertain rather than guessed.
+        p#pktError.tool-error.hidden
+
+    #aclResults.acl-results
+
+  footer.foot
+    p Evaluated locally in your browser. Nothing you paste here is uploaded. Object-groups are not resolved from config — paste ASA <code>show access-list</code> output to get them expanded.
+
+block scripts
+  script(src=base + 'iplib.js')
+  script(src=base + 'toolkit.js')
+  script(src=base + 'acl.js')

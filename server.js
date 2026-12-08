@@ -218,6 +218,16 @@ app.get('/tools/draw', (_req, res) => {
 app.get('/tools/compare', (_req, res) => {
   res.render('tool_compare', { title: 'Compare' });
 });
+// Network tools (all run entirely in the browser)
+app.get('/tools/subnet', (_req, res) => {
+  res.render('tool_subnet', { title: 'Subnet Calculator' });
+});
+app.get('/tools/config-diff', (_req, res) => {
+  res.render('tool_config_diff', { title: 'Config Diff' });
+});
+app.get('/tools/acl', (_req, res) => {
+  res.render('tool_acl', { title: 'ACL Checker' });
+});
 // Tools: PDF -> JPG
 app.get('/tools/pdf-to-jpg', (_req, res) => {
   res.render('tool_pdf_to_jpg', { title: 'PDF → JPG' });

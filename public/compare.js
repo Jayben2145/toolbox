@@ -155,6 +155,8 @@
     module.exports = { diffSeq, compareTexts, splitLines, inlineDiff };
     return;
   }
+  // Shared with other pages (Config Diff) that load this file for its engine
+  window.TextDiff = { diffSeq, compareTexts, splitLines, inlineDiff };
 
   // ---------- UI ----------
 

@@ -1,0 +1,67 @@
+extends layout
+
+block content
+  header.appbar
+    a.back(href=base title="Back to home") ← Back
+    h1 Config Diff
+    div.status Section-aware config compare · runs in your browser
+
+  main.container.compare-container
+    .compare-inputs
+      .compare-pane
+        label(for="cfgBase") Base (e.g. last known good)
+        textarea#cfgBase.compare-text(placeholder="Paste a running-config, show configuration, FortiGate backup, RouterOS export…" spellcheck="false")
+      .compare-pane
+        label(for="cfgOther") Compared (e.g. current)
+        textarea#cfgOther.compare-text(placeholder="Paste the config to compare against the base…" spellcheck="false")
+
+    .compare-toolbar
+      button#cfgRun.btn-primary(type="button" title="Ctrl+Enter") Compare
+      button#cfgSwap(type="button") Swap
+      button#cfgClear(type="button") Clear
+      label.check
+        input#cfgVolatile(type="checkbox" checked)
+        |  Ignore volatile lines
+      label.check
+        input#cfgComments(type="checkbox" checked)
+        |  Ignore comments (! and #)
+      label.check
+        input#cfgCase(type="checkbox")
+        |  Ignore case
+      label.check
+        input#cfgOnly(type="checkbox" checked)
+        |  Only show changes
+
+    details.tool-details
+      summary How it works &amp; custom ignore patterns
+      .details-body
+        p
+          | Each config is read as a tree of sections (indentation, Junos <code>{ }</code> braces, RouterOS <code>/section</code> headers and INI <code>[section]</code> headers),
+          | then compared section by section. A change inside <code>interface Gi1/0/1</code> is shown under that interface, wherever the interface sits in the file.
+          | Lines that only moved within their section are marked <strong>↕ moved</strong>.
+        p Volatile lines ignored by default:
+        ul#cfgVolatileList
+        label.tool-field
+          span Extra lines to ignore — one regular expression per line (case-insensitive), e.g. <code>^ntp server</code> or <code>secret 5 </code>
+          textarea#cfgIgnore.tool-input.tool-textarea.short(spellcheck="false" placeholder="^snmp-server location\n^ username .* secret")
+        p#cfgError.tool-error.hidden
+
+    .compare-legend
+      span.chip.chip-del − Removed (only in base)
+      span.chip.chip-ins + Added (only in compared)
+      span.chip.chip-move ↕ Moved within its section
+      span.chip.chip-plain Section containing changes
+
+    section#cfgResult.compare-result.hidden
+      .compare-summary
+        span#cfgSummary
+        button#cfgCopy(type="button") Copy as text
+      #cfgTree.cfg-tree
+
+  footer.foot
+    p Comparison happens locally in your browser. Nothing you paste here is uploaded.
+
+block scripts
+  script(src=base + 'compare.js')
+  script(src=base + 'toolkit.js')
+  script(src=base + 'config-diff.js')

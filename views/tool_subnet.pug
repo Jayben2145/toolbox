@@ -1,0 +1,109 @@
+extends layout
+
+block content
+  header.appbar
+    a.back(href=base title="Back to home") ← Back
+    h1 Subnet Calculator
+    div.status IPv4 &amp; IPv6 · runs in your browser
+
+  main.container.tool-container
+    nav.tool-tabs(role="tablist")
+      button.tab(type="button" data-tab="calc" role="tab") Calculator
+      button.tab(type="button" data-tab="split" role="tab") Split
+      button.tab(type="button" data-tab="summarise" role="tab") Summarise
+      button.tab(type="button" data-tab="vlsm" role="tab") VLSM planner
+
+    //- ---------- Calculator ----------
+    section.tool-panel(data-panel="calc")
+      .tool-row
+        label.tool-field.grow
+          span Address with prefix or mask
+          input#calcInput.tool-input(type="text" placeholder="192.168.10.37/26  ·  10.0.0.1 255.255.252.0  ·  2001:db8::1/64" spellcheck="false" autocomplete="off" autofocus)
+      p.hint Accepts <code>/prefix</code>, a dotted netmask or a wildcard mask. A bare address is treated as a single host.
+      p#calcError.tool-error.hidden
+      .tool-result#calcResult.hidden
+        table.kv-table
+          tbody#calcBody
+        #calcBinary.bin-view.hidden
+
+    //- ---------- Split ----------
+    section.tool-panel(data-panel="split" hidden)
+      .tool-row
+        label.tool-field.grow
+          span Network to split
+          input#splitInput.tool-input(type="text" placeholder="10.10.0.0/22" spellcheck="false" autocomplete="off")
+        label.tool-field
+          span Into
+          select#splitPrefix.tool-input
+      p#splitError.tool-error.hidden
+      .tool-result#splitResult.hidden
+        .tool-summary
+          span#splitSummary
+          button#splitCopy.btn(type="button") Copy list
+        .table-wrap
+          table.data-table
+            thead
+              tr
+                th #
+                th Network
+                th Usable range
+                th Broadcast
+                th Hosts
+            tbody#splitBody
+
+    //- ---------- Summarise ----------
+    section.tool-panel(data-panel="summarise" hidden)
+      label.tool-field
+        span Prefixes, addresses or ranges — one per line (commas and spaces also work)
+        textarea#sumInput.tool-input.tool-textarea(placeholder="10.0.0.0/24\n10.0.1.0/24\n10.0.2.0/23\n192.168.5.10 - 192.168.5.20\n2001:db8:1::/48" spellcheck="false")
+      p#sumError.tool-error.hidden
+      .tool-result#sumResult.hidden
+        .sum-grid
+          div
+            h3 Exact summary
+            p.hint The fewest prefixes that cover exactly the same addresses — safe for route summarisation and ACLs.
+            pre#sumExact.out-box
+            button#sumCopy.btn(type="button") Copy
+          div
+            h3 Single supernet
+            p.hint The smallest one prefix covering everything. It may include addresses you did not list.
+            pre#sumSuper.out-box
+
+    //- ---------- VLSM ----------
+    section.tool-panel(data-panel="vlsm" hidden)
+      .tool-row
+        label.tool-field.grow
+          span Address block to allocate from (IPv4)
+          input#vlsmInput.tool-input(type="text" placeholder="172.16.0.0/22" spellcheck="false" autocomplete="off")
+      label.tool-field
+        span Subnets needed — one per line: <code>name hosts</code> (or just a host count)
+        textarea#vlsmNeeds.tool-input.tool-textarea(placeholder="Users 200\nVoice 100\nServers 50\nMgmt 20\nWAN-link 2" spellcheck="false")
+      p.hint Largest subnets are placed first so every block stays aligned. Host counts exclude the network and broadcast addresses; a 2-host link gets a /30 (tick the box for /31).
+      label.check
+        input#vlsm31(type="checkbox")
+        |  Use /31 for 2-host point-to-point links (RFC 3021)
+      p#vlsmError.tool-error.hidden
+      .tool-result#vlsmResult.hidden
+        .tool-summary
+          span#vlsmSummary
+          button#vlsmCopy.btn(type="button") Copy as text
+        .table-wrap
+          table.data-table
+            thead
+              tr
+                th Name
+                th Needed
+                th Network
+                th Mask
+                th Usable range
+                th Broadcast
+                th Size
+            tbody#vlsmBody
+
+  footer.foot
+    p Calculated locally in your browser. Nothing you type here is uploaded.
+
+block scripts
+  script(src=base + 'iplib.js')
+  script(src=base + 'toolkit.js')
+  script(src=base + 'subnet.js')

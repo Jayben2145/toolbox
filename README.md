@@ -1,6 +1,6 @@
 # Shared Pad & Tools
 
-A small self-hosted toolbox: a realtime shared text pad, a text compare (diff) tool, a PDF → JPG converter and an embedded draw.io diagram editor. It is built with Node.js (Express, Socket.IO, Pug) and runs in Docker behind an nginx reverse proxy.
+A small self-hosted toolbox: a realtime shared text pad, a text compare (diff) tool, network tools (subnet calculator, config diff, ACL checker), a PDF → JPG converter and an embedded draw.io diagram editor. It is built with Node.js (Express, Socket.IO, Pug) and runs in Docker behind an nginx reverse proxy.
 
 > ⚠️ **The app has no authentication of its own.** Put it behind a reverse proxy that handles auth (HTTP basic auth, SSO, VPN), or run it only on a trusted network.
 
@@ -25,6 +25,9 @@ A small self-hosted toolbox: a realtime shared text pad, a text compare (diff) t
 | Tools hub | `/` | Nothing extra |
 | Shared Pad | `/pad` → `/pad/:room` | Nothing extra (WebSockets must pass through the proxy) |
 | Compare | `/tools/compare` | Nothing extra. Runs entirely in the browser |
+| Subnet Calculator | `/tools/subnet` | Nothing extra. Runs entirely in the browser |
+| Config Diff | `/tools/config-diff` | Nothing extra. Runs entirely in the browser |
+| ACL Checker | `/tools/acl` | Nothing extra. Runs entirely in the browser |
 | PDF → JPG | `/tools/pdf-to-jpg` | `pdftoppm` from poppler (included in the Docker image) |
 | Diagram Workspace | `/tools/draw` | A running draw.io container that the **browser** can reach |
 
@@ -46,6 +49,33 @@ Options:
 - **Copy as text** copies the result with each line prefixed: `-` removed, `+` added, `~` edited.
 
 Nothing is uploaded: the diff runs in your browser (`public/compare.js`).
+
+### Subnet Calculator
+
+Four tabs, all IPv4 and IPv6 unless noted. Results update as you type.
+
+- **Calculator**: enter `192.168.10.37/26`, `10.0.0.1 255.255.252.0`, a wildcard mask or `2001:db8::1/64`. Shows network, netmask, wildcard, broadcast, usable range and host count, address type (RFC 1918, CGNAT, documentation, ULA and so on), reverse-DNS names and, for IPv4, the address in binary with the network bits highlighted. /31 and /32 follow RFC 3021.
+- **Split**: divide a network into smaller subnets of a chosen prefix length (lists up to 1,024).
+- **Summarise**: paste prefixes, addresses or `a - b` ranges. Returns the fewest prefixes covering exactly those addresses, plus the single smallest supernet.
+- **VLSM planner** (IPv4): give a block and a list of `name hosts` lines. Subnets are allocated largest first, and the leftover space is listed as free prefixes.
+
+### Config Diff
+
+Compares two device configs **by section** rather than line by line. Each config is parsed into a tree: indentation (Cisco IOS/NX-OS/Arista, FortiGate), Junos `{ }` braces, MikroTik RouterOS `/section` headers and INI `[section]` headers. A change inside `interface Gi1/0/1` is shown under that interface wherever it sits in the file. Lines that only moved within their section are marked **↕ moved**.
+
+- **Ignore volatile lines** (on by default) drops lines that differ between two backups of the same config, such as `Building configuration…`, `! Last configuration change`, `ntp clock-period`, the Junos `## Last commit` header, FortiGate `#config-version` headers and `ENC` secrets, and RouterOS export timestamps. The page lists them all.
+- **Ignore comments** drops lines starting with `!` or `#`.
+- Extra ignore patterns (regular expressions) can be added under *How it works*.
+- **Copy as text** gives a `+`/`-`/`>` (moved) listing with indentation.
+
+### ACL Checker
+
+Paste access lists and describe a test packet (protocol, addresses, ports, ICMP type, established). For each ACL the page shows the verdict and which line matched first, why every other line did or did not match, and **shadowed** (an earlier line with the opposite action already matches all its traffic) or **redundant** entries.
+
+- Understands IOS/IOS-XE numbered and named ACLs (wildcards), NX-OS prefix notation, ASA `access-list NAME extended …` (netmasks, `any4`/`any6`, `inactive`), IPv6 ACLs, and `show access-lists` output including match counters.
+- Port and ICMP keywords (`www`, `domain`, `echo-reply`, `nd-ns`, …), `eq`/`neq`/`lt`/`gt`/`range`, `established` and `fragments` are evaluated.
+- Anything it cannot evaluate (object-groups in config, DSCP, TCP flags, an empty port field) makes that line **uncertain** instead of guessed, and the verdict says which lines it depends on. Paste ASA `show access-list` output to get object-groups expanded.
+- Lines that aren't ACLs are ignored, so you can paste a whole running-config.
 
 ---
 
@@ -86,7 +116,11 @@ The two containers never talk to each other. `/tools/draw` is a page containing 
 | `views/tool_compare.pug` | Compare tool page |
 | `public/style.css` | All styles |
 | `public/client.js` | Shared Pad browser logic (sync, live file list) |
-| `public/compare.js` | Compare tool diff engine and UI |
+| `public/compare.js` | Compare tool diff engine and UI (the engine is reused by Config Diff) |
+| `public/iplib.js` | IPv4/IPv6 parsing and subnet maths shared by the network tools |
+| `public/toolkit.js` | Small UI helpers shared by the browser-side tools |
+| `public/subnet.js`, `public/config-diff.js`, `public/acl.js` | Network tools: logic and UI |
+| `views/tool_subnet.pug`, `views/tool_config_diff.pug`, `views/tool_acl.pug` | Network tool pages |
 | `dockerfile` | Production image (Node 20 Alpine + poppler) |
 | `docker-compose.yml` | Runs `shared-pad` and `drawio` together |
 | `.env.example` | Template for the `.env` file Compose reads |
@@ -177,6 +211,9 @@ Click through these before pushing a change to the server:
 - [ ] **Shared Pad**: open the same key in two tabs. Typing in one appears in the other, and the counter shows "2 online".
 - [ ] **Shared Pad files**: an upload appears in both tabs, and download and delete work.
 - [ ] **Compare**: removed, edited and added lines show red, blue and green. Swap, Clear and "Only show differences" work.
+- [ ] **Subnet Calculator**: `192.168.10.37/26` shows network `192.168.10.0/26` and 62 hosts. Split, Summarise and VLSM give results.
+- [ ] **Config Diff**: two configs that differ only in timestamps report no differences, and a changed interface line appears under its interface.
+- [ ] **ACL Checker**: **Load example** shows PERMIT at seq 10 and flags two shadowed lines.
 - [ ] **PDF → JPG**: a one-page PDF downloads a `.jpg`, and a multi-page PDF downloads `pages.zip`.
 - [ ] **Diagram Workspace**: the draw.io editor loads in the frame.
 - [ ] The browser dev tools console (F12) shows no errors.
@@ -438,6 +475,9 @@ All runtime data lives under `data/`, which is the `sharedpad-data` Docker volum
 | `GET` | `/pad/:room/files/:file` | Download a file from a pad room |
 | `POST` | `/pad/:room/files/:file/delete` | Delete a file from a pad room |
 | `GET` | `/tools/compare` | Text compare (diff runs client-side) |
+| `GET` | `/tools/subnet` | Subnet calculator (client-side) |
+| `GET` | `/tools/config-diff` | Section-aware config diff (client-side) |
+| `GET` | `/tools/acl` | ACL checker (client-side) |
 | `GET` | `/tools/draw` | Embedded draw.io workspace |
 | `GET` | `/tools/pdf-to-jpg` | PDF → JPG conversion form |
 | `POST` | `/tools/pdf-to-jpg` | Run PDF → JPG conversion |
