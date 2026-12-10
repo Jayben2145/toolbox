@@ -371,8 +371,8 @@ server {
     ssl_certificate     /etc/letsencrypt/live/tools.example.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/tools.example.com/privkey.pem;
 
-    # Pad uploads allow up to 50 MB (nginx's default limit is only 1 MB)
-    client_max_body_size 50m;
+    # Pad uploads allow up to 1.5 GB per file (nginx's default limit is only 1 MB)
+    client_max_body_size 1600m;
 
     # The app has no login of its own. This protects every path, including /drawio/
     auth_basic           "Tools";
@@ -428,7 +428,7 @@ proxy_pass http://drawio:8080/;        # location /drawio/
 - On the **Advanced** tab, add the `/drawio/` route and the upload limit:
 
   ```nginx
-  client_max_body_size 50m;
+  client_max_body_size 1600m;
   location /drawio/ {
       proxy_pass http://<host>:8080/;
       proxy_set_header Host $host;
@@ -475,7 +475,7 @@ All runtime data lives under `data/`, which is the `sharedpad-data` Docker volum
 | `GET` | `/pad` | Enter or generate a pad key |
 | `GET` | `/pad/:room` | Shared pad for a room |
 | `GET` | `/pad/:room/files.json` | JSON file list for a room |
-| `POST` | `/pad/:room/files` | Upload files to a pad room (field `file`, up to 20 per request, 50 MB each). The page sends one file per request, so nginx's body limit applies per file |
+| `POST` | `/pad/:room/files` | Upload files to a pad room (field `file`, up to 20 per request, `PAD_MAX_FILE_MB` each, default 1.5 GB). The page sends one file per request, so nginx's body limit applies per file |
 | `GET` | `/pad/:room/files/:file` | Download a file from a pad room |
 | `POST` | `/pad/:room/files/:file/delete` | Delete a file from a pad room |
 | `GET` | `/tools/compare` | Text compare (diff runs client-side) |
@@ -502,7 +502,7 @@ All runtime data lives under `data/`, which is the `sharedpad-data` Docker volum
 | **Diagram page blank / "refused to connect"** | The browser cannot reach `DRAW_IO_URL`. Open that URL directly in a browser tab to test it. Behind nginx, use `/drawio/...` with the trailing slash |
 | **Mixed content error on `/tools/draw`** | The site is HTTPS but `DRAW_IO_URL` is `http://...`. Serve draw.io through nginx at `/drawio/` |
 | **Pad stuck on "Syncing…" or not syncing** | The proxy is not forwarding WebSocket upgrades. Check the `Upgrade`/`Connection` headers in the nginx config, or *Websockets Support* in NPM |
-| **Upload fails with 413 Request Entity Too Large** | Add `client_max_body_size 50m;` to the nginx server block |
+| **Upload fails with 413 Request Entity Too Large** | Add `client_max_body_size 1600m;` (a bit above `PAD_MAX_FILE_MB`) to the nginx server block. Nginx Proxy Manager already allows 2000 MB |
 | **Invalid pad key** | Keys allow only `a–z A–Z 0–9 - _`, up to 64 characters |
 
 ---

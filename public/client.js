@@ -127,6 +127,8 @@
     const bar = document.getElementById('uploadBar');
     const drop = document.querySelector('.pad-files');
     const chosenDefault = chosen.textContent;
+    const maxBytes = Number(uploadForm.dataset.maxBytes) || Infinity;
+    const maxLabel = uploadForm.dataset.maxLabel || '';
     let busy = false;
 
     const fmtSize = (n) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`;
@@ -170,6 +172,12 @@
         const f = files[i];
         const label = files.length > 1 ? `Uploading ${i + 1} of ${files.length}: ${f.name}` : `Uploading ${f.name}`;
         text.textContent = label;
+        if (f.size > maxBytes) {
+          // reject before sending: the server would refuse it after the whole upload
+          failed.push(`${f.name} (over ${maxLabel})`);
+          done += f.size;
+          continue;
+        }
         try {
           await uploadOne(f, (loaded) => { bar.style.width = `${Math.round(((done + loaded) / total) * 100)}%`; });
         } catch (err) {

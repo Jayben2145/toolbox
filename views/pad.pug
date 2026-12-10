@@ -24,14 +24,14 @@ block content
         .card-head
           h2 Files
           p Shared with everyone on this key.
-        form.upload-form(method="post" action=`/pad/${room}/files` enctype="multipart/form-data")
+        form.upload-form(method="post" action=`/pad/${room}/files` enctype="multipart/form-data" data-max-bytes=padMaxFileBytes data-max-label=padMaxFileLabel)
           label.dropzone
             input#fileInput(type="file" name="file" multiple required aria-label="Choose files")
             +icon('upload')
             span.dropzone-text
               strong Choose files
               |  or drop them here
-            span.dropzone-sub#fileChosen Up to 50 MB each
+            span.dropzone-sub#fileChosen Up to #{padMaxFileLabel} each
           button.btn.btn-primary#uploadBtn(type="submit") Upload
           .upload-status#uploadStatus(hidden)
             .upload-text#uploadText

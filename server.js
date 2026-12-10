@@ -143,9 +143,16 @@ const uploadPDF = multer({
   limits: { fileSize: 25 * 1024 * 1024 },
   fileFilter: (req, file, cb) => (/\.pdf$/i.test(file.originalname) ? cb(null, true) : cb(new Error('Only PDF files are allowed')))
 });
+// Per-file size limit for pad uploads (PAD_MAX_FILE_MB, default 1.5 GB). A proxy in front must allow
+// request bodies at least this big (nginx: client_max_body_size).
+const PAD_MAX_FILE_MB = Math.max(1, parseInt(process.env.PAD_MAX_FILE_MB || '1536', 10) || 1536);
+const PAD_MAX_FILE_BYTES = PAD_MAX_FILE_MB * 1024 * 1024;
+const PAD_MAX_FILE_LABEL = PAD_MAX_FILE_MB >= 1024 ? `${+(PAD_MAX_FILE_MB / 1024).toFixed(2)} GB` : `${PAD_MAX_FILE_MB} MB`;
+app.locals.padMaxFileBytes = PAD_MAX_FILE_BYTES;
+app.locals.padMaxFileLabel = PAD_MAX_FILE_LABEL;
 const uploadAny = multer({
   dest: (req, file, cb) => cb(null, padFilesDir(sanitizeRoom(req.params.room))),
-  limits: { fileSize: 50 * 1024 * 1024 } // 50MB per file
+  limits: { fileSize: PAD_MAX_FILE_BYTES }
 });
 
 // --- converter (pdftoppm) ---
@@ -206,7 +213,7 @@ const MAX_FILES_PER_UPLOAD = 20;
 function receivePadFiles(req, res, next) {
   uploadAny.array('file', MAX_FILES_PER_UPLOAD)(req, res, (err) => {
     if (!err) return next();
-    const msg = err.code === 'LIMIT_FILE_SIZE' ? 'File too large (max 50 MB per file)'
+    const msg = err.code === 'LIMIT_FILE_SIZE' ? `File too large (max ${PAD_MAX_FILE_LABEL} per file)`
       : err.code === 'LIMIT_UNEXPECTED_FILE' ? `Too many files (max ${MAX_FILES_PER_UPLOAD} per upload)`
       : 'Upload failed';
     if (!(err instanceof multer.MulterError)) console.error(err);
