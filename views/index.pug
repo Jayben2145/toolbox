@@ -1,33 +1,36 @@
 extends layout
 
+block heading
+  h1 Home
+
 block content
-  header.appbar
-    h1 Tools
-    div.status Welcome! Pick a tool.
+  main.page.page--home
+    section.hero
+      h2.hero-title Toolbox
+      p.hero-sub Network, text and collaboration tools. Most run entirely in your browser.
+      label.search
+        +icon('search')
+        input#toolSearch(type="search" placeholder="Search tools…" autocomplete="off" spellcheck="false" aria-label="Search tools")
+        kbd /
 
-  main.container
-    .grid
-      a.card(href=base + 'pad')
-        h2 Shared Pad
-        p A simple realtime text pad. Enter a key to share.
-      a.card(href=base + 'tools/draw')
-        h2 Diagram Workspace
-        p Launch the embedded draw.io editor alongside your existing tools.
-      a.card(href=base + 'tools/compare')
-        h2 Compare
-        p Paste two blocks of text and see line-by-line differences.
-      a.card(href=base + 'tools/subnet')
-        h2 Subnet Calculator
-        p IPv4 &amp; IPv6 subnet details, splitting, route summarisation and a VLSM planner.
-      a.card(href=base + 'tools/config-diff')
-        h2 Config Diff
-        p Compare two device configs section by section, ignoring timestamps and other noise.
-      a.card(href=base + 'tools/acl')
-        h2 ACL Checker
-        p Test a packet against Cisco ACLs: see the first matching line and spot shadowed rules.
-      a.card(href=base + 'tools/pdf-to-jpg')
-        h2 PDF → JPG
-        p Convert a PDF into JPG images (server-side).
+    each g in TOOLS
+      section.tool-group
+        h3.group-title= g.group
+        .tool-grid
+          each t in g.items
+            a.tool-card(href=base + t.href data-search=(t.title + ' ' + t.tagline + ' ' + t.desc + ' ' + g.group).toLowerCase())
+              .tool-card-head
+                span.tool-icon(class='tone-' + t.id)
+                  +icon(t.icon)
+                span.tool-go
+                  +icon('arrow')
+              h4= t.title
+              p= t.desc
+              .tool-card-foot
+                +where(t.where)
 
-  footer.foot
-    p ⚠️ These tools are for convenience only and are <strong>not secure or encrypted</strong>. Don’t upload sensitive files or paste secrets.
+    p.empty-state#toolEmpty(hidden) No tools match that search.
+
+    footer.foot
+      +icon('info')
+      span These tools are for convenience only and are <strong>not secure or encrypted</strong>. Don’t upload sensitive files or paste secrets.

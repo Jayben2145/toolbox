@@ -1,12 +1,59 @@
+include _icons
 doctype html
 html(lang="en")
   head
     meta(charset="utf-8")
     meta(name="viewport", content="width=device-width, initial-scale=1")
-    title #{title} · Shared Pad
+    meta(name="color-scheme", content="dark")
+    meta(name="theme-color", content="#0b0c10")
+    title #{tool ? tool.title : title} · Toolbox
+    link(rel="icon" href="data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7a8cff"/><stop offset="1" stop-color="#b48cff"/></linearGradient></defs><rect width="32" height="32" rx="8" fill="url(#g)"/><g fill="#0b0c10"><rect x="8" y="8" width="7" height="7" rx="1.5"/><rect x="17" y="8" width="7" height="7" rx="1.5"/><rect x="8" y="17" width="7" height="7" rx="1.5"/><rect x="17" y="17" width="7" height="7" rx="1.5"/></g></svg>'))
     link(rel="stylesheet", href=base + 'style.css')
+    //- apply the saved sidebar state before first paint (no flash)
+    script.
+      try { if (localStorage.getItem('toolbox.nav') === 'collapsed') document.documentElement.classList.add('nav-collapsed'); } catch (e) {}
   body
-    block content
-    script(src=base + 'socket.io/socket.io.js')
-    script(src=base + 'client.js')
+    .shell
+      aside.sidebar#sidebar
+        a.brand(href=base title="Toolbox home")
+          span.brand-mark
+            +icon('grid')
+          span.brand-text Toolbox
+        nav.nav(aria-label="Tools")
+          a.nav-link(href=base class=(home ? 'active' : '') title="Home")
+            +icon('home')
+            span.nav-text Home
+          each g in TOOLS
+            .nav-group
+              .nav-label= g.group
+              each t in g.items
+                a.nav-link(href=base + t.href class=(tool && tool.id === t.id ? 'active' : '') title=t.title)
+                  +icon(t.icon)
+                  span.nav-text= t.title
+        .sidebar-foot(title="Nothing here is encrypted. Don't paste secrets.")
+          +icon('info')
+          span Not encrypted. Don't paste secrets.
+      .nav-backdrop#navBackdrop
+
+      .main
+        header.topbar
+          button.icon-btn#navToggle(type="button" title="Toggle sidebar" aria-label="Toggle sidebar" aria-controls="sidebar")
+            +icon('sidebar')
+          .page-title
+            block heading
+              if tool
+                span.page-icon
+                  +icon(tool.icon)
+                h1= tool.title
+                p.page-sub= tool.tagline
+              else
+                h1= title
+          .topbar-end
+            block status
+              if tool
+                +where(tool.where)
+
+        block content
+
+    script(src=base + 'shell.js')
     block scripts

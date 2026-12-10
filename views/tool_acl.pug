@@ -1,24 +1,23 @@
 extends layout
 
 block content
-  header.appbar
-    a.back(href=base title="Back to home") ← Back
-    h1 ACL Checker
-    div.status Which line matches? · runs in your browser
-
-  main.container.tool-container.wide
+  main.page.page--wide
     .acl-layout
       .acl-input
-        label.tool-field
-          span Access lists — config or <code>show access-lists</code> output (IOS, IOS-XE, NX-OS, ASA, IPv6)
-          textarea#aclText.tool-input.tool-textarea.tall(spellcheck="false" placeholder="ip access-list extended OUTSIDE-IN\n 10 permit tcp any host 203.0.113.10 eq 443\n 20 deny ip any any log\n\naccess-list 10 permit 10.1.1.0 0.0.0.255\n\naccess-list OUTSIDE extended permit tcp any4 host 192.0.2.10 eq https")
-        .tool-row
+        .editor-pane
+          label.pane-head(for="aclText")
+            | Access lists
+            span.pane-sub config or <code>show access-lists</code> · IOS, IOS-XE, NX-OS, ASA, IPv6
+          textarea#aclText.compare-text.tall(spellcheck="false" placeholder="ip access-list extended OUTSIDE-IN\n 10 permit tcp any host 203.0.113.10 eq 443\n 20 deny ip any any log\n\naccess-list 10 permit 10.1.1.0 0.0.0.255\n\naccess-list OUTSIDE extended permit tcp any4 host 192.0.2.10 eq https")
+        .toolbar
           button#aclSample.btn(type="button") Load example
-          button#aclClear.btn(type="button") Clear
+          button#aclClear.btn.btn-ghost(type="button") Clear
           span#aclInfo.acl-info
 
-      .acl-packet.panel
-        h2 Test packet
+      .acl-packet.card
+        .card-head
+          h2 Test packet
+          p Results update as you type.
         .packet-grid
           label.tool-field
             span Protocol
@@ -51,14 +50,15 @@ block content
             input#pktIcmpCode.tool-input(type="text" inputmode="numeric" placeholder="optional")
         label.check(data-for="tcp")
           input#pktEstablished(type="checkbox")
-          |  Established — return traffic with ACK/RST set (not a new SYN)
+          |  Established: return traffic with ACK/RST set (not a new SYN)
         p.hint Leave a port empty if it doesn't matter: lines that depend on it are marked uncertain rather than guessed.
         p#pktError.tool-error.hidden
 
     #aclResults.acl-results
 
-  footer.foot
-    p Evaluated locally in your browser. Nothing you paste here is uploaded. Object-groups are not resolved from config — paste ASA <code>show access-list</code> output to get them expanded.
+    footer.foot
+      +icon('browser')
+      span Evaluated locally in your browser; nothing you paste is uploaded. Object-groups aren't resolved from config: paste ASA <code>show access-list</code> output to get them expanded.
 
 block scripts
   script(src=base + 'iplib.js')

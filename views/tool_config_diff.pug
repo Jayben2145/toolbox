@@ -1,24 +1,26 @@
 extends layout
 
 block content
-  header.appbar
-    a.back(href=base title="Back to home") ← Back
-    h1 Config Diff
-    div.status Section-aware config compare · runs in your browser
-
-  main.container.compare-container
+  main.page.page--wide
     .compare-inputs
-      .compare-pane
-        label(for="cfgBase") Base (e.g. last known good)
+      .editor-pane
+        label.pane-head(for="cfgBase")
+          span.pane-dot.dot-del
+          | Base
+          span.pane-sub e.g. last known good
         textarea#cfgBase.compare-text(placeholder="Paste a running-config, show configuration, FortiGate backup, RouterOS export…" spellcheck="false")
-      .compare-pane
-        label(for="cfgOther") Compared (e.g. current)
+      .editor-pane
+        label.pane-head(for="cfgOther")
+          span.pane-dot.dot-ins
+          | Compared
+          span.pane-sub e.g. current
         textarea#cfgOther.compare-text(placeholder="Paste the config to compare against the base…" spellcheck="false")
 
-    .compare-toolbar
-      button#cfgRun.btn-primary(type="button" title="Ctrl+Enter") Compare
-      button#cfgSwap(type="button") Swap
-      button#cfgClear(type="button") Clear
+    .toolbar
+      button#cfgRun.btn.btn-primary(type="button" title="Ctrl+Enter") Compare
+      button#cfgSwap.btn(type="button") Swap
+      button#cfgClear.btn.btn-ghost(type="button") Clear
+      span.toolbar-sep
       label.check
         input#cfgVolatile(type="checkbox" checked)
         |  Ignore volatile lines
@@ -42,7 +44,7 @@ block content
         p Volatile lines ignored by default:
         ul#cfgVolatileList
         label.tool-field
-          span Extra lines to ignore — one regular expression per line (case-insensitive), e.g. <code>^ntp server</code> or <code>secret 5 </code>
+          span Extra lines to ignore: one regular expression per line (case-insensitive), e.g. <code>^ntp server</code> or <code>secret 5 </code>
           textarea#cfgIgnore.tool-input.tool-textarea.short(spellcheck="false" placeholder="^snmp-server location\n^ username .* secret")
         p#cfgError.tool-error.hidden
 
@@ -55,11 +57,12 @@ block content
     section#cfgResult.compare-result.hidden
       .compare-summary
         span#cfgSummary
-        button#cfgCopy(type="button") Copy as text
+        button#cfgCopy.btn.btn-sm(type="button") Copy as text
       #cfgTree.cfg-tree
 
-  footer.foot
-    p Comparison happens locally in your browser. Nothing you paste here is uploaded.
+    footer.foot
+      +icon('browser')
+      span Comparison happens locally in your browser. Nothing you paste here is uploaded.
 
 block scripts
   script(src=base + 'compare.js')

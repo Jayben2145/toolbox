@@ -1,12 +1,7 @@
 extends layout
 
 block content
-  header.appbar
-    a.back(href=base title="Back to home") ← Back
-    h1 Subnet Calculator
-    div.status IPv4 &amp; IPv6 · runs in your browser
-
-  main.container.tool-container
+  main.page
     nav.tool-tabs(role="tablist")
       button.tab(type="button" data-tab="calc" role="tab") Calculator
       button.tab(type="button" data-tab="split" role="tab") Split
@@ -100,8 +95,9 @@ block content
                 th Size
             tbody#vlsmBody
 
-  footer.foot
-    p Calculated locally in your browser. Nothing you type here is uploaded.
+    footer.foot
+      +icon('browser')
+      span Calculated locally in your browser. Nothing you type here is uploaded.
 
 block scripts
   script(src=base + 'iplib.js')

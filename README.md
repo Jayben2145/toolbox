@@ -22,14 +22,14 @@ A small self-hosted toolbox: a realtime shared text pad, a text compare (diff) t
 
 | Tool | URL | Needs |
 |---|---|---|
-| Tools hub | `/` | Nothing extra |
+| Home (tool hub with search) | `/` | Nothing extra |
 | Shared Pad | `/pad` → `/pad/:room` | Nothing extra (WebSockets must pass through the proxy) |
-| Compare | `/tools/compare` | Nothing extra. Runs entirely in the browser |
+| Text Compare | `/tools/compare` | Nothing extra. Runs entirely in the browser |
 | Subnet Calculator | `/tools/subnet` | Nothing extra. Runs entirely in the browser |
 | Config Diff | `/tools/config-diff` | Nothing extra. Runs entirely in the browser |
 | ACL Checker | `/tools/acl` | Nothing extra. Runs entirely in the browser |
 | PDF → JPG | `/tools/pdf-to-jpg` | `pdftoppm` from poppler (included in the Docker image) |
-| Diagram Workspace | `/tools/draw` | A running draw.io container that the **browser** can reach |
+| Diagrams | `/tools/draw` | A running draw.io container that the **browser** can reach |
 
 ### Compare
 
@@ -111,10 +111,12 @@ The two containers never talk to each other. `/tools/draw` is a page containing 
 
 | Path | What it is |
 |---|---|
-| `server.js` | Express app: routes, uploads, PDF conversion, Socket.IO pad sync |
-| `views/*.pug` | Page templates (`layout.pug` wraps all pages) |
+| `server.js` | Express app: routes, uploads, PDF conversion, Socket.IO pad sync, and the `TOOLS` registry (sidebar, home cards and page headers all come from it) |
+| `views/*.pug` | Page templates (`layout.pug` is the app shell: sidebar, top bar, page header) |
+| `views/_icons.pug` | Inline SVG icon set (`+icon(name)`) and the where-it-runs badge (`+where(...)`) |
 | `views/tool_compare.pug` | Compare tool page |
-| `public/style.css` | All styles |
+| `public/style.css` | All styles: dark theme tokens at the top, then shell, components, pages and tools |
+| `public/shell.js` | Sidebar toggle (collapsible rail on desktop, drawer on mobile) and the home-page tool search |
 | `public/client.js` | Shared Pad browser logic (sync, live file list) |
 | `public/compare.js` | Compare tool diff engine and UI (the engine is reused by Config Diff) |
 | `public/iplib.js` | IPv4/IPv6 parsing and subnet maths shared by the network tools |
@@ -125,6 +127,8 @@ The two containers never talk to each other. `/tools/draw` is a page containing 
 | `docker-compose.yml` | Runs `shared-pad` and `drawio` together |
 | `.env.example` | Template for the `.env` file Compose reads |
 | `data/` | Runtime data (git-ignored, a Docker volume in production) |
+
+**Adding a tool:** add a route in `server.js`, an entry in the `TOOLS` registry (its `href` must match the route), and a view that extends `layout` and wraps its content in `main.page` (`.page--narrow`, `.page--wide` or `.page--full` change the width). The sidebar link, home card, page header and where-it-runs badge appear automatically. Reuse the existing classes: `.btn`/`.btn-primary`, `.card`, `.editor-pane`, `.tool-panel`, `.data-table`.
 
 ---
 
@@ -209,7 +213,7 @@ Click through these before pushing a change to the server:
 
 - [ ] `/` shows every tool card.
 - [ ] **Shared Pad**: open the same key in two tabs. Typing in one appears in the other, and the counter shows "2 online".
-- [ ] **Shared Pad files**: an upload appears in both tabs, and download and delete work.
+- [ ] **Shared Pad files**: uploading several files at once (picker or drag & drop onto the Files card) shows progress, and they all appear in both tabs. Download and delete work.
 - [ ] **Compare**: removed, edited and added lines show red, blue and green. Swap, Clear and "Only show differences" work.
 - [ ] **Subnet Calculator**: `192.168.10.37/26` shows network `192.168.10.0/26` and 62 hosts. Split, Summarise and VLSM give results.
 - [ ] **Config Diff**: two configs that differ only in timestamps report no differences, and a changed interface line appears under its interface.
@@ -471,7 +475,7 @@ All runtime data lives under `data/`, which is the `sharedpad-data` Docker volum
 | `GET` | `/pad` | Enter or generate a pad key |
 | `GET` | `/pad/:room` | Shared pad for a room |
 | `GET` | `/pad/:room/files.json` | JSON file list for a room |
-| `POST` | `/pad/:room/files` | Upload a file to a pad room |
+| `POST` | `/pad/:room/files` | Upload files to a pad room (field `file`, up to 20 per request, 50 MB each). The page sends one file per request, so nginx's body limit applies per file |
 | `GET` | `/pad/:room/files/:file` | Download a file from a pad room |
 | `POST` | `/pad/:room/files/:file/delete` | Delete a file from a pad room |
 | `GET` | `/tools/compare` | Text compare (diff runs client-side) |

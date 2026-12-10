@@ -27,8 +27,51 @@ app.use(express.urlencoded({ extended: false }));
 app.use((req, res, next) => {
   const depth = req.path.split('/').length - 2;
   res.locals.base = depth > 0 ? '../'.repeat(depth) : './';
+  res.locals.tool = findTool(req.path);
   next();
 });
+
+// Tool registry: drives the sidebar, the home page cards and each page's header.
+// where: browser = runs locally in the page, server = processed on this server,
+//        shared = visible to anyone with the same key.
+const TOOLS = [
+  { group: 'Collaborate', items: [
+    { id: 'pad', href: 'pad', title: 'Shared Pad', icon: 'pad', where: 'shared',
+      tagline: 'Realtime text pad and file drop',
+      desc: 'Open a pad with a key and type together in real time. Attach files for anyone using the same key.' },
+    { id: 'draw', href: 'tools/draw', title: 'Diagrams', icon: 'draw', where: 'browser',
+      tagline: 'Self-hosted draw.io editor',
+      desc: 'Network and system diagrams in a self-hosted diagrams.net editor. Work autosaves in this browser.' },
+  ] },
+  { group: 'Network', items: [
+    { id: 'subnet', href: 'tools/subnet', title: 'Subnet Calculator', icon: 'subnet', where: 'browser',
+      tagline: 'IPv4 & IPv6 subnetting',
+      desc: 'Subnet details, splitting, route summarisation and a VLSM planner for IPv4 and IPv6.' },
+    { id: 'config-diff', href: 'tools/config-diff', title: 'Config Diff', icon: 'configdiff', where: 'browser',
+      tagline: 'Section-aware config compare',
+      desc: 'Compare two device configs section by section, ignoring timestamps and other noise.' },
+    { id: 'acl', href: 'tools/acl', title: 'ACL Checker', icon: 'acl', where: 'browser',
+      tagline: 'Which line matches?',
+      desc: 'Test a packet against Cisco ACLs: see the first matching line and spot shadowed rules.' },
+  ] },
+  { group: 'Text & files', items: [
+    { id: 'compare', href: 'tools/compare', title: 'Text Compare', icon: 'compare', where: 'browser',
+      tagline: 'Line-by-line diff',
+      desc: 'Paste two blocks of text and see line-by-line differences, with edits highlighted inside each line.' },
+    { id: 'pdf', href: 'tools/pdf-to-jpg', title: 'PDF → JPG', icon: 'image', where: 'server',
+      tagline: 'Convert PDF pages to images',
+      desc: 'Turn each page of a PDF into a JPG. Processed on the server and deleted after download.' },
+  ] },
+];
+app.locals.TOOLS = TOOLS;
+function findTool(p) {
+  for (const g of TOOLS) {
+    for (const t of g.items) {
+      if (p === '/' + t.href || p.startsWith('/' + t.href + '/')) return t;
+    }
+  }
+  return null;
+}
 
 // --- utils & storage dirs ---
 const DATA_DIR = path.join(__dirname, 'data');
@@ -127,7 +170,7 @@ function safeCleanup(paths) { for (const p of paths) fs.unlink(p, () => {}); }
 // login
 // Home (tools hub)
 app.get('/', (_req, res) => {
-  res.render('index', { title: 'Tools' });
+  res.render('index', { title: 'Toolbox', home: true });
 });
 
 // Pads: index (enter key / generate) and handle ?room=XYZ
@@ -157,30 +200,51 @@ app.get('/pad/:room/files.json', (req, res) => {
   }
 });
 
-// Upload file to pad
-app.post('/pad/:room/files', uploadAny.single('file'), (req, res) => {
+// Upload one or more files to a pad. The page's script sends one file per request (so a
+// proxy body-size limit applies per file, with progress); the plain form posts them all at once.
+const MAX_FILES_PER_UPLOAD = 20;
+function receivePadFiles(req, res, next) {
+  uploadAny.array('file', MAX_FILES_PER_UPLOAD)(req, res, (err) => {
+    if (!err) return next();
+    const msg = err.code === 'LIMIT_FILE_SIZE' ? 'File too large (max 50 MB per file)'
+      : err.code === 'LIMIT_UNEXPECTED_FILE' ? `Too many files (max ${MAX_FILES_PER_UPLOAD} per upload)`
+      : 'Upload failed';
+    if (!(err instanceof multer.MulterError)) console.error(err);
+    res.status(err.code === 'LIMIT_FILE_SIZE' ? 413 : 400).send(msg);
+  });
+}
+function storePadFile(room, file) {
+  const original = sanitizeFilename(file.originalname || 'file');
+  const ext = path.extname(original) || '';
+  const base = path.basename(original, ext) || 'file';
+  let name = `${base}${ext}`;
+  let i = 1;
+  while (fs.existsSync(path.join(padFilesDir(room), name))) {
+    name = `${base}_${i}${ext}`; i++;
+  }
+  fs.renameSync(file.path, path.join(padFilesDir(room), name));
+  return name;
+}
+app.post('/pad/:room/files', receivePadFiles, (req, res) => {
+  const files = req.files || [];
+  const room = sanitizeRoom(req.params.room);
+  const wantsJson = (req.get('accept') || '').includes('application/json');
+  if (!room) {
+    safeCleanup(files.map(f => f.path));
+    return wantsJson ? res.status(400).json({ error: 'Invalid pad key' }) : res.redirect('/pad');
+  }
+  const stored = [];
   try {
-    const room = sanitizeRoom(req.params.room);
-    if (!room) return res.redirect('/pad');
-
-    const original = sanitizeFilename(req.file.originalname || 'file');
-    const ext = path.extname(original) || '';
-    const base = path.basename(original, ext) || 'file';
-    let name = `${base}${ext}`;
-    let i = 1;
-    while (fs.existsSync(path.join(padFilesDir(room), name))) {
-      name = `${base}_${i}${ext}`; i++;
-    }
-    fs.renameSync(req.file.path, path.join(padFilesDir(room), name));
-
-    // broadcast "files changed" (clients will fetch fresh list)
-    io.to(room).emit('files-changed', { room });
-
-    return res.redirect(`/pad/${room}`);
+    for (const f of files) stored.push(storePadFile(room, f));
   } catch (e) {
     console.error(e);
+    safeCleanup(files.slice(stored.length).map(f => f.path));
     return res.status(400).send('Upload failed');
+  } finally {
+    // broadcast "files changed" (clients will fetch fresh list)
+    if (stored.length) io.to(room).emit('files-changed', { room });
   }
+  return wantsJson ? res.json({ files: stored }) : res.redirect(`/pad/${room}`);
 });
 
 // Download a file from pad

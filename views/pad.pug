@@ -1,34 +1,65 @@
 extends layout
 
+block heading
+  span.page-icon
+    +icon('pad')
+  h1 Shared Pad
+  p.page-sub
+    span.key-label key
+    code.key= room
+
+block status
+  span#users.badge.badge-live 0 online
+  span#sync.badge.badge-sync Synced
+  button#copyLink.btn.btn-sm(type="button" title="Copy a link to this pad")
+    +icon('link')
+    span Copy link
+
 block content
-  header.appbar
-    a.back(href=base title="Back to home") ← Back
-    h1 Pad: #{room}
-    div.status
-      span#users 0 online
-      span#sync Synced
+  main.page.page--wide
+    .pad-layout
+      textarea#pad(data-room=room placeholder="Start typing… this pad is shared with anyone using key '" + room + "'." spellcheck="false" autofocus)
 
-  main.container
-    textarea#pad(data-room=room placeholder="Start typing… this pad is shared with anyone on key '#{room}'." autofocus)
+      aside.card.pad-files
+        .card-head
+          h2 Files
+          p Shared with everyone on this key.
+        form.upload-form(method="post" action=`/pad/${room}/files` enctype="multipart/form-data")
+          label.dropzone
+            input#fileInput(type="file" name="file" multiple required aria-label="Choose files")
+            +icon('upload')
+            span.dropzone-text
+              strong Choose files
+              |  or drop them here
+            span.dropzone-sub#fileChosen Up to 50 MB each
+          button.btn.btn-primary#uploadBtn(type="submit") Upload
+          .upload-status#uploadStatus(hidden)
+            .upload-text#uploadText
+            .progress
+              span#uploadBar
 
-    .card
-      h2 Files for this pad
-      form(method="post" action=`/pad/${room}/files` enctype="multipart/form-data" style="margin-bottom:10px")
-        input(type="file" name="file" required)
-        button(type="submit") Upload
+        //- Server-rendered initial list; replaced live via Socket.IO
+        ul#file-list.file-list
+          if files && files.length
+            each f in files
+              li
+                a.file-name(href=`/pad/${room}/files/${encodeURIComponent(f)}`)
+                  +icon('file')
+                  span= f
+                form(method="post" action=`/pad/${room}/files/${encodeURIComponent(f)}/delete`)
+                  button.btn.btn-sm.btn-danger(type="submit" onclick="return confirm('Delete this file?')") Delete
+          else
+            li.file-empty No files uploaded yet.
 
-      // Server-rendered initial list; will be replaced live via Socket.IO
-      if files && files.length
-        ul#file-list
-          each f in files
-            li
-              a(href=`/pad/${room}/files/${encodeURIComponent(f)}`)= f
-              |  ·
-              form(style="display:inline" method="post" action=`/pad/${room}/files/${encodeURIComponent(f)}/delete`)
-                button(type="submit" onclick="return confirm('Delete this file?')") Delete
-      else
-        ul#file-list
-          li(style="color:#9ca3af") No files uploaded yet.
+    footer.foot
+      +icon('info')
+      span This is a simple shared pad, <strong>not a secure or encrypted transfer service</strong>. Don’t paste secrets.
 
-  footer.foot
-    p ⚠️ This is a simple shared pad. It is <strong>not a secure or encrypted transfer service</strong>. Do not paste secrets.
+block scripts
+  script(src=base + 'socket.io/socket.io.js')
+  script(src=base + 'toolkit.js')
+  script(src=base + 'client.js')
+  script.
+    document.getElementById('copyLink').addEventListener('click', function () {
+      Toolkit.copyText(this.querySelector('span'), location.href);
+    });

@@ -1,24 +1,26 @@
 extends layout
 
 block content
-  header.appbar
-    a.back(href=base title="Back to home") ← Back
-    h1 Compare
-    div.status Line-by-line text diff · runs in your browser
-
-  main.container.compare-container
+  main.page.page--wide
     .compare-inputs
-      .compare-pane
-        label(for="cmpBase") Base (original)
+      .editor-pane
+        label.pane-head(for="cmpBase")
+          span.pane-dot.dot-del
+          | Base
+          span.pane-sub original
         textarea#cmpBase.compare-text(placeholder="Paste the original text here…" spellcheck="false")
-      .compare-pane
-        label(for="cmpOther") Compared (changed)
+      .editor-pane
+        label.pane-head(for="cmpOther")
+          span.pane-dot.dot-ins
+          | Compared
+          span.pane-sub changed
         textarea#cmpOther.compare-text(placeholder="Paste the text to compare against the base…" spellcheck="false")
 
-    .compare-toolbar
-      button#cmpRun.btn-primary(type="button" title="Ctrl+Enter") Compare
-      button#cmpSwap(type="button") Swap
-      button#cmpClear(type="button") Clear
+    .toolbar
+      button#cmpRun.btn.btn-primary(type="button" title="Ctrl+Enter") Compare
+      button#cmpSwap.btn(type="button") Swap
+      button#cmpClear.btn.btn-ghost(type="button") Clear
+      span.toolbar-sep
       label.check
         input#cmpTrim(type="checkbox")
         |  Ignore leading/trailing whitespace
@@ -30,14 +32,14 @@ block content
         |  Only show differences
 
     .compare-legend
-      span.chip.chip-del Removed — in base, missing from compared
-      span.chip.chip-edit Edited — line changed
-      span.chip.chip-ins Added — only in compared
+      span.chip.chip-del Removed: in base, missing from compared
+      span.chip.chip-edit Edited: line changed
+      span.chip.chip-ins Added: only in compared
 
     section#cmpResult.compare-result.hidden
       .compare-summary
         span#cmpSummary
-        button#cmpCopy(type="button") Copy as text
+        button#cmpCopy.btn.btn-sm(type="button") Copy as text
       .compare-table-wrap
         table.compare-table
           colgroup
@@ -51,8 +53,9 @@ block content
               th(colspan="2") Compared
           tbody#cmpBody
 
-  footer.foot
-    p Comparison happens locally in your browser. Nothing you paste here is uploaded.
+    footer.foot
+      +icon('browser')
+      span Comparison happens locally in your browser. Nothing you paste here is uploaded.
 
 block scripts
   script(src=base + 'compare.js')

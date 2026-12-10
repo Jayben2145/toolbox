@@ -1,21 +1,25 @@
 extends layout
 
 block content
-  header.appbar
-    a.back(href=base title="Back to home") ← Back
-    h1 Shared Pad
-    div.status Enter a key to open a pad
+  main.page.page--narrow
+    form.card.form-stack#roomForm(action=base + 'pad' method="get")
+      .card-head
+        h2 Open a pad
+        p Anyone who opens the same key sees the same text and files, live.
+      label.field
+        span.field-label Key
+        .input-group
+          input#room.input(type="text" name="room" placeholder="e.g. bob123" required minlength="1" maxlength="64" pattern="[A-Za-z0-9_-]+" title="Letters, numbers, - and _" autofocus autocomplete="off" spellcheck="false")
+          button.btn.btn-primary(type="submit") Open
+      .or
+        span or
+      button#gen.btn.btn-block(type="button")
+        +icon('shuffle')
+        |  Start a pad with a random key
 
-  main.container
-    form(action=base + 'pad', method="get", class="card", id="roomForm")
-      label(for="room") Enter a key / pin
-      .row
-        input#room(type="text" name="room" placeholder="e.g. bob123" required minlength="1" maxlength="64" pattern="[A-Za-z0-9_-]+")
-        button(type="submit") Go
-        button#gen(type="button") Generate
-
-  footer.foot
-    p ⚠️ This is a simple shared text pad. It is <strong>not a secure or encrypted transfer service</strong>. Do not paste secrets.
+    footer.foot
+      +icon('info')
+      span This is a simple shared text pad, <strong>not a secure or encrypted transfer service</strong>. Don’t paste secrets.
 
   script.
     (function () {

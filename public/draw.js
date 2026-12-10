@@ -53,11 +53,11 @@
         } else {
           send({ action: 'status', message: 'Save failed (browser storage unavailable)', modified: true });
         }
-        if (msg.exit) location.href = document.querySelector('a.back')?.href || '/';
+        if (msg.exit) location.href = document.querySelector('a.brand')?.href || '/';
         break;
 
       case 'exit':
-        location.href = document.querySelector('a.back')?.href || '/';
+        location.href = document.querySelector('a.brand')?.href || '/';
         break;
     }
   });

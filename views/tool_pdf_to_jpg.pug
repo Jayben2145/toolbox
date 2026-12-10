@@ -1,25 +1,23 @@
 extends layout
 
 block content
-  header.appbar
-    a.back(href=base title="Back to home") ← Back
-    h1 PDF → JPG
-    div.status Server-side conversion using poppler
+  main.page.page--narrow
+    form.card.form-stack(action=base + 'tools/pdf-to-jpg' method="post" enctype="multipart/form-data")
+      .card-head
+        h2 Convert a PDF
+        p Each page becomes a JPG. A single page downloads as an image; more than one comes as a zip.
+      label.field
+        span.field-label PDF file (max 25 MB)
+        input#pdf(type="file" name="pdf" accept="application/pdf" required)
+      .field-row
+        label.field
+          span.field-label Max width (px)
+          input#width.input(type="number" name="width" value="1600" min="300" max="4096")
+        label.field
+          span.field-label JPG quality (1–100)
+          input#quality.input(type="number" name="quality" value="85" min="1" max="100")
+      button.btn.btn-primary.btn-block(type="submit") Convert
 
-  main.container
-    form.card(action=base + 'tools/pdf-to-jpg' method="post" enctype="multipart/form-data")
-      label(for="pdf") Select PDF (max 25MB)
-      input(type="file" name="pdf" id="pdf" accept="application/pdf" required)
-
-      .row
-        .field
-          label(for="width") Max width (px)
-          input(type="number" id="width" name="width" value="1600" min="300" max="4096")
-        .field
-          label(for="quality") JPG quality (1–100)
-          input(type="number" id="quality" name="quality" value="85" min="1" max="100")
-
-      button(type="submit") Convert
-
-  footer.foot
-    p ⚠️ This tool is for convenience only and is <strong>not secure</strong>. Don’t upload sensitive PDFs. Files are converted in-memory and discarded after download.
+    footer.foot
+      +icon('info')
+      span For convenience only and <strong>not secure</strong>: don’t upload sensitive PDFs. Files are converted on the server and deleted after download.
