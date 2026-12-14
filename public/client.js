@@ -79,35 +79,130 @@
     });
   }
 
-  // ---- Realtime file list ----
+  // ---- Realtime file list with multi-select ----
+  // Ticked files survive live refreshes (another tab uploading or deleting re-renders the list).
 
   const FILE_ICON = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>';
+  const TRASH_ICON = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
+  const fmtSize = (n) => n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB`
+    : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(2)} GB`;
+  const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  const fileForm = document.getElementById('fileForm');
+  const toolbar = document.getElementById('fileToolbar');
+  const selectAll = document.getElementById('selectAll');
+  const selCount = document.getElementById('selCount');
+  const dlBtn = document.getElementById('dlSelected');
+  const delBtn = document.getElementById('delSelected');
+  const selected = new Set();
+  let current = []; // [{ name, size }]
+
+  function updateSelectionUI() {
+    if (!toolbar) return;
+    const n = selected.size;
+    toolbar.hidden = current.length === 0;
+    selectAll.checked = n > 0 && n === current.length;
+    selectAll.indeterminate = n > 0 && n < current.length;
+    if (n === 0) {
+      selCount.textContent = 'Select all';
+    } else {
+      const bytes = current.filter(f => selected.has(f.name)).reduce((s, f) => s + f.size, 0);
+      selCount.textContent = `${n} selected · ${fmtSize(bytes)}`;
+    }
+    dlBtn.disabled = delBtn.disabled = n === 0;
+    dlBtn.title = n > 1 ? `Download ${n} files as one zip` : 'Download the selected file';
+    fileList.querySelectorAll('li[data-file]').forEach(li => li.classList.toggle('selected', selected.has(li.dataset.file)));
+  }
+
+  function renderFiles(files) {
+    current = files;
+    const names = new Set(files.map(f => f.name));
+    for (const n of [...selected]) if (!names.has(n)) selected.delete(n); // drop files that are gone
+    if (!files.length) {
+      fileList.innerHTML = '<li class="file-empty">No files uploaded yet.</li>';
+    } else {
+      fileList.innerHTML = files.map(f => {
+        const ef = encodeURIComponent(f.name), sf = esc(f.name);
+        return `
+          <li data-file="${sf}">
+            <input class="file-select" type="checkbox" name="files" value="${sf}" aria-label="Select ${sf}"${selected.has(f.name) ? ' checked' : ''}>
+            <a class="file-name" href="/pad/${room}/files/${ef}" title="${sf}">${FILE_ICON}<span>${sf}</span></a>
+            <span class="file-size">${fmtSize(f.size)}</span>
+            <button class="icon-btn file-del" type="submit" formaction="/pad/${room}/files/${ef}/delete" data-file="${sf}" title="Delete ${sf}" aria-label="Delete ${sf}">${TRASH_ICON}</button>
+          </li>`;
+      }).join('');
+    }
+    updateSelectionUI();
+  }
 
   async function refreshFiles() {
     if (!fileList || !room) return;
     try {
       const res = await fetch(`/pad/${room}/files.json`, { cache: 'no-store' });
       const data = await res.json();
-      const files = Array.isArray(data.files) ? data.files : [];
-      if (files.length === 0) {
-        fileList.innerHTML = '<li class="file-empty">No files uploaded yet.</li>';
-        return;
-      }
-      const items = files.map(f => {
-        const ef = encodeURIComponent(f);
-        const sf = String(f).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-        return `
-          <li>
-            <a class="file-name" href="/pad/${room}/files/${ef}">${FILE_ICON}<span>${sf}</span></a>
-            <form method="post" action="/pad/${room}/files/${ef}/delete">
-              <button class="btn btn-sm btn-danger" type="submit" onclick="return confirm('Delete this file?')">Delete</button>
-            </form>
-          </li>`;
-      }).join('');
-      fileList.innerHTML = items;
+      renderFiles((Array.isArray(data.files) ? data.files : []).filter(f => f && typeof f.name === 'string'));
     } catch {
       // ignore fetch errors; list will refresh next change or page reload
     }
+  }
+
+  async function deleteFiles(names) {
+    const body = new URLSearchParams();
+    names.forEach(n => body.append('files', n));
+    try {
+      const res = await fetch(`/pad/${room}/files/bulk-delete`, {
+        method: 'POST', headers: { Accept: 'application/json' }, body,
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      names.forEach(n => selected.delete(n));
+    } catch (err) {
+      alert(`Delete failed: ${err.message}`);
+    }
+    refreshFiles();
+  }
+
+  if (fileForm && fileList && room) {
+    fileList.addEventListener('change', (e) => {
+      if (!e.target.classList.contains('file-select')) return;
+      if (e.target.checked) selected.add(e.target.value); else selected.delete(e.target.value);
+      updateSelectionUI();
+    });
+    selectAll.addEventListener('change', () => {
+      selected.clear();
+      if (selectAll.checked) current.forEach(f => selected.add(f.name));
+      fileList.querySelectorAll('.file-select').forEach(cb => { cb.checked = selectAll.checked; });
+      updateSelectionUI();
+    });
+    // One handler for the list form's buttons (capture phase, so it runs before the browser submits)
+    fileForm.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn || !fileForm.contains(btn)) return;
+      if (btn === dlBtn) {
+        const names = [...selected];
+        if (names.length === 1) {
+          // a single file downloads as itself, not inside a zip
+          e.preventDefault();
+          const a = document.createElement('a');
+          a.href = `/pad/${room}/files/${encodeURIComponent(names[0])}`;
+          a.download = names[0];
+          document.body.appendChild(a); a.click(); a.remove();
+        }
+        // several: let the form post to /files/zip; the response is a download, the page stays
+        return;
+      }
+      e.preventDefault();
+      if (btn === delBtn) {
+        const names = [...selected];
+        if (!names.length) return;
+        const list = names.length <= 5 ? `\n\n${names.join('\n')}` : '';
+        if (confirm(`Delete ${names.length} file${names.length === 1 ? '' : 's'}? This can't be undone.${list}`)) deleteFiles(names);
+      } else if (btn.classList.contains('file-del')) {
+        const name = btn.dataset.file;
+        if (confirm(`Delete ${name}?`)) deleteFiles([name]);
+      }
+    }, true);
+    // take over the server-rendered list (same markup) so sizes/selection state are tracked
+    refreshFiles();
   }
 
   socket.on('files-changed', () => {
@@ -130,8 +225,6 @@
     const maxBytes = Number(uploadForm.dataset.maxBytes) || Infinity;
     const maxLabel = uploadForm.dataset.maxLabel || '';
     let busy = false;
-
-    const fmtSize = (n) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`;
 
     function showChosen() {
       const files = Array.from(input.files);

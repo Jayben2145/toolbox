@@ -101,11 +101,24 @@ function padFilesDir(room) {
 }
 
 // list files helper (used for SSR and socket/JSON updates)
-function listPadFiles(room) {
+// [{ name, size }] sorted by name
+function listPadFileDetails(room) {
   const dir = padFilesDir(room);
-  return fs.readdirSync(dir)
-    .filter(f => fs.statSync(path.join(dir, f)).isFile())
-    .sort((a,b)=>a.localeCompare(b, undefined, { numeric:true }));
+  const out = [];
+  for (const name of fs.readdirSync(dir)) {
+    try {
+      const st = fs.statSync(path.join(dir, name));
+      if (st.isFile()) out.push({ name, size: st.size });
+    } catch { /* removed while listing */ }
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+}
+// Selected file names from a form/JSON body (field "files", one or many), limited to files that exist
+function selectedPadFiles(room, body) {
+  const raw = [].concat((body && body.files) || []);
+  const dir = padFilesDir(room);
+  const names = [...new Set(raw.map(sanitizeFilename).filter(Boolean))];
+  return names.filter(n => fs.existsSync(path.join(dir, n)));
 }
 
 // --- pads state ---
@@ -192,7 +205,7 @@ app.get('/pad/:room', (req, res) => {
   const room = sanitizeRoom(req.params.room);
   if (!room) return res.redirect('/pad');
   loadPad(room);
-  const files = listPadFiles(room);
+  const files = listPadFileDetails(room);
   res.render('pad', { title: `Pad: ${room}`, room, files });
 });
 
@@ -201,7 +214,7 @@ app.get('/pad/:room/files.json', (req, res) => {
   const room = sanitizeRoom(req.params.room);
   if (!room) return res.status(400).json({ files: [] });
   try {
-    return res.json({ files: listPadFiles(room) });
+    return res.json({ files: listPadFileDetails(room) });
   } catch {
     return res.json({ files: [] });
   }
@@ -252,6 +265,36 @@ app.post('/pad/:room/files', receivePadFiles, (req, res) => {
     if (stored.length) io.to(room).emit('files-changed', { room });
   }
   return wantsJson ? res.json({ files: stored }) : res.redirect(`/pad/${room}`);
+});
+
+// Download several pad files as one zip (streamed, stored uncompressed so big files are fast)
+app.post('/pad/:room/files/zip', (req, res) => {
+  const room = sanitizeRoom(req.params.room);
+  if (!room) return res.status(400).send('Invalid pad key');
+  const names = selectedPadFiles(room, req.body);
+  if (!names.length) return res.status(400).send('No files selected');
+  const dir = padFilesDir(room);
+  res.attachment(`${room}-files.zip`);
+  const archive = archiver('zip', { store: true });
+  archive.on('warning', err => console.warn('zip warning:', err.message));
+  archive.on('error', err => { console.error('zip failed:', err); res.destroy(err); });
+  archive.pipe(res);
+  for (const n of names) archive.file(path.join(dir, n), { name: n });
+  archive.finalize();
+});
+
+// Delete several pad files at once
+app.post('/pad/:room/files/bulk-delete', (req, res) => {
+  const room = sanitizeRoom(req.params.room);
+  const wantsJson = (req.get('accept') || '').includes('application/json');
+  if (!room) return wantsJson ? res.status(400).json({ error: 'Invalid pad key' }) : res.redirect('/pad');
+  const dir = padFilesDir(room);
+  const deleted = [];
+  for (const n of selectedPadFiles(room, req.body)) {
+    try { fs.unlinkSync(path.join(dir, n)); deleted.push(n); } catch (e) { console.error(e); }
+  }
+  if (deleted.length) io.to(room).emit('files-changed', { room });
+  return wantsJson ? res.json({ deleted }) : res.redirect(`/pad/${room}`);
 });
 
 // Download a file from pad

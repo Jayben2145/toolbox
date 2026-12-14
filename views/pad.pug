@@ -38,18 +38,34 @@ block content
             .progress
               span#uploadBar
 
-        //- Server-rendered initial list; replaced live via Socket.IO
-        ul#file-list.file-list
-          if files && files.length
-            each f in files
-              li
-                a.file-name(href=`/pad/${room}/files/${encodeURIComponent(f)}`)
-                  +icon('file')
-                  span= f
-                form(method="post" action=`/pad/${room}/files/${encodeURIComponent(f)}/delete`)
-                  button.btn.btn-sm.btn-danger(type="submit" onclick="return confirm('Delete this file?')") Delete
-          else
-            li.file-empty No files uploaded yet.
+        //- One form for the list: Download / Delete post the ticked files (works without JS too).
+        //- client.js enhances it: live refresh, selection count, zip vs single download, no page reload.
+        - const fmtSize = (n) => n < 1024 ? n + " B" : n < 1048576 ? Math.round(n / 1024) + " KB" : n < 1073741824 ? (n / 1048576).toFixed(1) + " MB" : (n / 1073741824).toFixed(2) + " GB"
+        form#fileForm.file-form(method="post" action=`/pad/${room}/files/zip`)
+          .file-toolbar#fileToolbar(hidden=!(files && files.length))
+            label.check.select-all
+              input#selectAll(type="checkbox" aria-label="Select all files")
+              span#selCount Select all
+            .file-actions
+              button#dlSelected.btn.btn-sm(type="submit" formaction=`/pad/${room}/files/zip` title="Download the selected files (several come as one zip)")
+                +icon('download')
+                span Download
+              button#delSelected.btn.btn-sm.btn-danger(type="submit" formaction=`/pad/${room}/files/bulk-delete` title="Delete the selected files")
+                +icon('trash')
+                span Delete
+          ul#file-list.file-list
+            if files && files.length
+              each f in files
+                li(data-file=f.name)
+                  input.file-select(type="checkbox" name="files" value=f.name aria-label=`Select ${f.name}`)
+                  a.file-name(href=`/pad/${room}/files/${encodeURIComponent(f.name)}` title=f.name)
+                    +icon('file')
+                    span= f.name
+                  span.file-size= fmtSize(f.size)
+                  button.icon-btn.file-del(type="submit" formaction=`/pad/${room}/files/${encodeURIComponent(f.name)}/delete` data-file=f.name title=`Delete ${f.name}` aria-label=`Delete ${f.name}`)
+                    +icon('trash')
+            else
+              li.file-empty No files uploaded yet.
 
     footer.foot
       +icon('info')

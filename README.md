@@ -213,7 +213,7 @@ Click through these before pushing a change to the server:
 
 - [ ] `/` shows every tool card.
 - [ ] **Shared Pad**: open the same key in two tabs. Typing in one appears in the other, and the counter shows "2 online".
-- [ ] **Shared Pad files**: uploading several files at once (picker or drag & drop onto the Files card) shows progress, and they all appear in both tabs. Download and delete work.
+- [ ] **Shared Pad files**: uploading several files at once (picker or drag & drop onto the Files card) shows progress, and they all appear in both tabs. Tick some files: Download gives one file as itself and several as a zip, and Delete removes only the ticked ones. Ticks survive another tab uploading.
 - [ ] **Compare**: removed, edited and added lines show red, blue and green. Swap, Clear and "Only show differences" work.
 - [ ] **Subnet Calculator**: `192.168.10.37/26` shows network `192.168.10.0/26` and 62 hosts. Split, Summarise and VLSM give results.
 - [ ] **Config Diff**: two configs that differ only in timestamps report no differences, and a changed interface line appears under its interface.
@@ -476,6 +476,8 @@ All runtime data lives under `data/`, which is the `sharedpad-data` Docker volum
 | `GET` | `/pad/:room` | Shared pad for a room |
 | `GET` | `/pad/:room/files.json` | JSON file list for a room |
 | `POST` | `/pad/:room/files` | Upload files to a pad room (field `file`, up to 20 per request, `PAD_MAX_FILE_MB` each, default 1.5 GB). The page sends one file per request, so nginx's body limit applies per file |
+| `POST` | `/pad/:room/files/zip` | Download the files named in `files` (repeat the field) as one zip, streamed and uncompressed |
+| `POST` | `/pad/:room/files/bulk-delete` | Delete the files named in `files`. Replies with JSON when the request accepts it, otherwise redirects back to the pad |
 | `GET` | `/pad/:room/files/:file` | Download a file from a pad room |
 | `POST` | `/pad/:room/files/:file/delete` | Delete a file from a pad room |
 | `GET` | `/tools/compare` | Text compare (diff runs client-side) |
