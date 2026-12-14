@@ -5,7 +5,7 @@ const http = require('http');
 const { Server } = require('socket.io');
 const multer = require('multer');
 const { spawn } = require('child_process');
-const archiver = require('archiver');
+const { ZipArchive } = require('archiver'); // archiver 8 is ESM-only: needs Node 20.19+/22.12+ for require()
 
 const PORT = process.env.PORT || 3000;
 const DRAW_IO_URL = process.env.DRAW_IO_URL || 'http://127.0.0.1:8080/?embed=1&ui=atlas&spin=1&proto=json';
@@ -275,7 +275,7 @@ app.post('/pad/:room/files/zip', (req, res) => {
   if (!names.length) return res.status(400).send('No files selected');
   const dir = padFilesDir(room);
   res.attachment(`${room}-files.zip`);
-  const archive = archiver('zip', { store: true });
+  const archive = new ZipArchive({ store: true });
   archive.on('warning', err => console.warn('zip warning:', err.message));
   archive.on('error', err => { console.error('zip failed:', err); res.destroy(err); });
   archive.pipe(res);
@@ -303,7 +303,7 @@ app.get('/pad/:room/files/:file', (req, res) => {
   const file = sanitizeFilename(req.params.file);
   const full = path.join(padFilesDir(room), file);
   if (!fs.existsSync(full)) return res.status(404).send('Not found');
-  res.download(full);
+  res.download(full, { dotfiles: 'allow' }); // names are sanitised; allow e.g. ".env" uploads
 });
 
 // Delete a file from pad
@@ -371,7 +371,7 @@ app.post('/tools/pdf-to-jpg', uploadPDF.single('pdf'), async (req, res) => {
     } else {
       res.setHeader('Content-Type', 'application/zip');
       res.setHeader('Content-Disposition', 'attachment; filename="pages.zip"');
-      const archive = archiver('zip', { zlib: { level: 9 } });
+      const archive = new ZipArchive({ zlib: { level: 9 } });
       archive.on('error', err => { throw err; });
       archive.pipe(res);
       for (const f of files) archive.file(path.join(dir, f), { name: f });

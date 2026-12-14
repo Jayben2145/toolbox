@@ -1,4 +1,4 @@
-FROM node:20-alpine
+FROM node:24-alpine
 
 # pdf converter dependency
 RUN apk add --no-cache poppler-utils

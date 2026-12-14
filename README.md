@@ -123,7 +123,7 @@ The two containers never talk to each other. `/tools/draw` is a page containing 
 | `public/toolkit.js` | Small UI helpers shared by the browser-side tools |
 | `public/subnet.js`, `public/config-diff.js`, `public/acl.js` | Network tools: logic and UI |
 | `views/tool_subnet.pug`, `views/tool_config_diff.pug`, `views/tool_acl.pug` | Network tool pages |
-| `dockerfile` | Production image (Node 20 Alpine + poppler) |
+| `dockerfile` | Production image (Node 24 Alpine + poppler) |
 | `docker-compose.yml` | Runs `shared-pad` and `drawio` together |
 | `.env.example` | Template for the `.env` file Compose reads |
 | `data/` | Runtime data (git-ignored, a Docker volume in production) |
@@ -136,16 +136,18 @@ The two containers never talk to each other. `/tools/draw` is a page containing 
 
 These steps are for running the site inside the **linuxserver.io code-server** container used for development (Ubuntu, user `abc`, home `/config`). They also work on any Linux machine. On a plain machine, ignore the code-server notes and open `http://localhost:3000`.
 
-### 1. Install Node.js 20 (one time)
+### 1. Install Node.js 24 (one time)
 
 The code-server image does not include Node. Install it with **nvm**. nvm lives under `/config`, the persistent volume, so it survives container updates:
 
 ```bash
 curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
 source ~/.bashrc
-nvm install 20
-node -v    # v20.x
+nvm install 24
+node -v    # v24.x
 ```
+
+> The app needs Node 20.19 or newer (archiver 8 is an ES module loaded with `require()`); 24 matches the Docker image. If you already have Node 20 from nvm, `nvm install 24 && nvm alias default 24` switches over.
 
 > code-server terminals read `~/.bashrc`, not `~/.profile`. If `node` is missing in a new terminal, check where the nvm installer wrote its loader lines. If they only went into `~/.profile`, add them to `~/.bashrc` too:
 >
